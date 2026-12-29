@@ -634,9 +634,10 @@ public class MainActivity extends Activity {
 
     void showAbout() {
         new AlertDialog.Builder(this)
-                .setTitle("NECK CRACK v1.2")
+                .setTitle("NECK CRACK v1.3")
                 .setMessage("Client OpenCode Zen keyless (" + OpenCodeClient.DEFAULT_BASE + ")\n"
                         + "Modèles free · streaming SSE · Thoughts repliables\n"
+                        + "Sandbox Debian (proot) préparé au premier lancement\n"
                         + "Wallpaper PixAI embarqué")
                 .setPositiveButton("OK", null)
                 .show();

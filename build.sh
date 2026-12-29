@@ -34,8 +34,8 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$ROOT/assets"
   --manifest AndroidManifest.xml \
   --min-sdk-version 26 \
   --target-sdk-version 28 \
-  --version-code 3 \
-  --version-name 1.2 \
+  --version-code 4 \
+  --version-name 1.3 \
   -A assets \
   --java "$OUT/gen" \
   "$OUT/res.zip"

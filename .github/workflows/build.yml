@@ -35,6 +35,6 @@ jobs:
         with:
           tag_name: latest
           name: NECK CRACK latest
-          body: "APK build: UI OpenCode Zen (keyless) + terminal Ubuntu 24.04 (proot) + wallpaper PixAI embarqué."
+          body: "APK build: chat OpenCode Zen + bootstrap sandbox debian (proot) avant entrée chat + wallpaper PixAI embarqué."
           files: build/neck-crack.apk
           make_latest: true

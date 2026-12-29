@@ -1,22 +1,18 @@
-# NECK CRACK
+# NECK CRACK (Android)
 
-APK Android (`com.neckcrack.app`) — écran de chat OpenCode Zen, construit par GitHub Actions.
+APK Android (`com.neckcrack.app`) avec deux parties :
 
-- Écran de chat uniquement, calqué sur la capture : boutons ronds dans la barre du haut (☰, pill modèle, ring contexte, ⋮), bulles avec avatar, **Thoughts** repliables avec barre bleue, input « Ask Anything » avec `+`, micro et bouton envoyer/stop.
-- Endpoint `https://opencode.ai/zen/v1` keyless par défaut, modèles free chargés depuis `/models` (défaut `hy4-flash-free`), streaming SSE, bannière quota free (`429` + retry-after) / clé (`401`).
-- Wallpaper PixAI embarqué (fond discret + avatar circulaire + application au wallpaper système via le menu).
-
-## Téléchargement
-
-Dernier APK : onglet **Releases**, tag `latest`.
+- **Bootstrap sandbox** au premier lancement : télécharge et installe un rootfs Debian bookworm (`aarch64`, proot-distro v4.0.2) dans le stockage privé de l'app, puis ouvre le chat. Pas d'écran terminal.
+- **Chat** (écran principal) : client OpenCode Zen (`https://opencode.ai/zen/v1`), modèles *free* listés depuis `/models`, streaming SSE, rendu `reasoning_content` repliable ("Thoughts"), bouton stop, sélection de modèle, réglages (endpoint / clé optionnelle / prompt système), entrée micro, pièce jointe texte, wallpaper PixAI embarqué (et appliquable au téléphone).
 
 ## Build local
 
 ```bash
-bash build.sh
+ANDROID_HOME=/path/to/android-sdk bash build.sh
 ```
 
-## Notes
+Le script génère `build/neck-crack.apk` (signé avec `keystore/neck.p12`).
 
-- Signature : `keystore/neck.p12` (pass `neckcrack`), identique à chaque build.
-- `minSdkVersion 26`, `targetSdkVersion 28`.
+## CI
+
+Le workflow `.github/workflows/build.yml` build sur push `main` et publie `build/neck-crack.apk` dans la release rolling `latest`.
