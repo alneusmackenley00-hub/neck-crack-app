@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B1220</color>
+    <color name="panel">#101B2E</color>
+    <color name="pill">#16233A</color>
+    <color name="stroke">#243652</color>
+    <color name="text">#E8EEF7</color>
+    <color name="muted">#93A5BE</color>
+    <color name="accent">#36D6E8</color>
+    <color name="blue">#2F6BFF</color>
+    <color name="green">#34D399</color>
+    <color name="amber">#F59E0B</color>
+    <color name="red">#F87171</color>
+    <color name="bubble_user">#12303A</color>
+</resources>
