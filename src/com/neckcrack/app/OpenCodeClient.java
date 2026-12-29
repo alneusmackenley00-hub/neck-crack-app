@@ -115,24 +115,40 @@ public final class OpenCodeClient {
                 ModelInfo m = new ModelInfo();
                 m.id = o.optString("id", "");
                 m.name = o.optString("name", m.id);
-                boolean hasCost = false;
-                double pin = 1.0;
-                double pout = 1.0;
-                JSONObject cost = o.optJSONObject("cost");
-                JSONObject text = cost != null ? cost.optJSONObject("text") : null;
-                JSONObject in = text != null ? text.optJSONObject("input") : null;
-                JSONObject out = text != null ? text.optJSONObject("output") : null;
-                if (in != null) { pin = in.optDouble("price", 1.0); hasCost = true; }
-                if (out != null) { pout = out.optDouble("price", 1.0); hasCost = true; }
-                if (hasCost) {
-                    m.free = pin == 0.0 && pout == 0.0;
+
+                if (o.has("isFree")) {
+                    m.free = o.optBoolean("isFree", false);
                 } else {
-                    String access = o.optString("access_mode", "");
-                    m.free = access.isEmpty() || access.contains("free");
+                    boolean hasCost = false;
+                    double pin = 1.0;
+                    double pout = 1.0;
+                    JSONObject cost = o.optJSONObject("cost");
+                    JSONObject text = cost != null ? cost.optJSONObject("text") : null;
+                    JSONObject in = text != null ? text.optJSONObject("input") : null;
+                    JSONObject out = text != null ? text.optJSONObject("output") : null;
+                    if (in != null) { pin = in.optDouble("price", 1.0); hasCost = true; }
+                    if (out != null) { pout = out.optDouble("price", 1.0); hasCost = true; }
+                    if (hasCost) {
+                        m.free = pin == 0.0 && pout == 0.0;
+                    } else {
+                        JSONObject pricing = o.optJSONObject("pricing");
+                        if (pricing != null && (pricing.has("prompt") || pricing.has("completion"))) {
+                            String pp = String.valueOf(pricing.opt("prompt"));
+                            String pc = String.valueOf(pricing.opt("completion"));
+                            m.free = ("0".equals(pp) || "0.0".equals(pp)) && ("0".equals(pc) || "0.0".equals(pc));
+                        } else {
+                            String access = o.optString("access_mode", "");
+                            m.free = access.isEmpty() || access.contains("free");
+                        }
+                    }
                 }
+
                 JSONObject limit = o.optJSONObject("limit");
                 if (limit != null && limit.has("context")) m.context = limit.optInt("context", 200000);
                 else if (o.has("context_length")) m.context = o.optInt("context_length", 200000);
+                JSONObject top = o.optJSONObject("top_provider");
+                if (m.context <= 0 && top != null && top.has("context_length")) m.context = top.optInt("context_length", 200000);
+                if (m.context <= 0) m.context = 200000;
                 r.models.add(m);
             }
             return r;

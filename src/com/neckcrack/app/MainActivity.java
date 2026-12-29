@@ -62,6 +62,7 @@ import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
     static final String PREFS = "neck_prefs";
+    static final String K_PROVIDER = "provider";
     static final String K_BASE = "base_url";
     static final String K_MODEL = "model_id";
     static final String K_MODEL_NAME = "model_name";
@@ -73,6 +74,10 @@ public class MainActivity extends Activity {
     static final int REQ_MIC_PERM = 42;
     static final int REQ_MIC_SPEECH = 43;
 
+    static final String P_OPENCODE = "opencode";
+    static final String P_KILO = "kilo";
+    static final String P_CUSTOM = "custom";
+
     static final String DEFAULT_PROMPT = "You are NECK CRACK, the assistant inside the NECK CRACK Android app. Be direct, precise, and answer in the user's language.";
 
     static final String[] FALLBACK_FREE = {
@@ -82,6 +87,7 @@ public class MainActivity extends Activity {
     };
 
     SharedPreferences prefs;
+    String provider = P_OPENCODE;
     String baseUrl = OpenCodeClient.DEFAULT_BASE;
     String modelId = "hy4-flash-free";
     String modelName = "Hy4.1 flash Free";
@@ -123,13 +129,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        baseUrl = prefs.getString(K_BASE, OpenCodeClient.DEFAULT_BASE);
-        modelId = prefs.getString(K_MODEL, "hy4-flash-free");
-        modelName = prefs.getString(K_MODEL_NAME, "Hy4.1 flash Free");
-        apiKey = prefs.getString(K_KEY, "");
         systemPrompt = prefs.getString(K_PROMPT, DEFAULT_PROMPT);
-        contextLimit = prefs.getInt(K_CONTEXT, 200000);
         wallpaperAlpha = prefs.getFloat(K_WALLPAPER_ALPHA, 0.16f);
+        loadProviderState();
 
         setContentView(R.layout.activity_main);
 
@@ -147,7 +149,7 @@ public class MainActivity extends Activity {
         btnMore = findViewById(R.id.btnMore);
 
         bgImage.setAlpha(wallpaperAlpha);
-        modelPill.setText(friendlyName(modelId));
+        modelPill.setText((modelName != null && !modelName.isEmpty()) ? modelName : friendlyName(modelId));
         ring.setPercent(0f);
 
         btnMenu.setOnClickListener(v -> showMenu());
@@ -168,6 +170,83 @@ public class MainActivity extends Activity {
         });
 
         refreshModels(true);
+    }
+
+    static String providerName(String p) {
+        if (P_KILO.equals(p)) return "Kilo Gateway";
+        if (P_CUSTOM.equals(p)) return "Personnalisé";
+        return "OpenCode Zen";
+    }
+
+    static String providerDefaultBase(String p) {
+        if (P_KILO.equals(p)) return "https://ai-gateway.kilo.ai/api/v1";
+        if (P_CUSTOM.equals(p)) return OpenCodeClient.DEFAULT_BASE;
+        return OpenCodeClient.DEFAULT_BASE;
+    }
+
+    static String providerDefaultModel(String p) {
+        if (P_KILO.equals(p)) return "kilo-auto/free";
+        if (P_CUSTOM.equals(p)) return "";
+        return "hy4-flash-free";
+    }
+
+    static String providerDefaultModelName(String p) {
+        if (P_KILO.equals(p)) return "Auto Free";
+        if (P_CUSTOM.equals(p)) return "";
+        return "Hy4.1 flash Free";
+    }
+
+    String pk(String key) { return "prov_" + provider + "_" + key; }
+
+    void loadProviderState() {
+        provider = prefs.getString(K_PROVIDER, P_OPENCODE);
+        if (!P_KILO.equals(provider) && !P_CUSTOM.equals(provider)) provider = P_OPENCODE;
+        // migration depuis anciennes clés (mono-provider)
+        if (!prefs.contains("prov_" + P_OPENCODE + "_base") && prefs.contains(K_BASE)) {
+            prefs.edit()
+                    .putString("prov_" + P_OPENCODE + "_base", prefs.getString(K_BASE, OpenCodeClient.DEFAULT_BASE))
+                    .putString("prov_" + P_OPENCODE + "_key", prefs.getString(K_KEY, ""))
+                    .putString("prov_" + P_OPENCODE + "_model", prefs.getString(K_MODEL, "hy4-flash-free"))
+                    .putString("prov_" + P_OPENCODE + "_model_name", prefs.getString(K_MODEL_NAME, "Hy4.1 flash Free"))
+                    .putInt("prov_" + P_OPENCODE + "_context", prefs.getInt(K_CONTEXT, 200000))
+                    .apply();
+        }
+        baseUrl = prefs.getString(pk("base"), providerDefaultBase(provider));
+        apiKey = prefs.getString(pk("key"), "");
+        modelId = prefs.getString(pk("model"), providerDefaultModel(provider));
+        modelName = prefs.getString(pk("model_name"), providerDefaultModelName(provider));
+        contextLimit = prefs.getInt(pk("context"), 200000);
+        if (modelId == null || modelId.trim().isEmpty()) {
+            modelId = providerDefaultModel(provider);
+            modelName = providerDefaultModelName(provider);
+        }
+    }
+
+    void saveProviderState() {
+        prefs.edit()
+                .putString(K_PROVIDER, provider)
+                .putString(pk("base"), baseUrl)
+                .putString(pk("key"), apiKey)
+                .putString(pk("model"), modelId)
+                .putString(pk("model_name"), modelName)
+                .putInt(pk("context"), contextLimit)
+                .apply();
+    }
+
+    void switchProvider(String next) {
+        if (next == null) return;
+        saveProviderState();
+        provider = next;
+        prefs.edit().putString(K_PROVIDER, provider).apply();
+        loadProviderState();
+        modelPill.setText((modelName != null && !modelName.isEmpty()) ? modelName : friendlyName(modelId));
+        hideBanner();
+        msgs.clear();
+        chatContainer.removeAllViews();
+        liveMsg = null;
+        updateRing();
+        refreshModels(false);
+        toast("provider: " + providerName(provider));
     }
 
     String friendlyName(String id) {
@@ -473,7 +552,8 @@ public class MainActivity extends Activity {
             String wait = err.retryAfter != null && !err.retryAfter.trim().isEmpty() ? " retry-after " + err.retryAfter + "s" : "";
             boolean opencodeQuota = err.type != null && err.type.toLowerCase(Locale.US).contains("freeusagelimit");
             if (err.code == 429) {
-                showBanner("Limite free atteinte" + wait + " — réessaie plus tard ou change de modèle.", "rate");
+                String srv = (detail == null || detail.isEmpty()) ? "limite atteinte" : detail;
+                showBanner(srv + wait, "rate");
             } else if (err.code == 401) {
                 showBanner("Clé API manquante ou invalide — touche pour ouvrir les réglages (clé Console).", "key");
             } else if (err.code == 0) {
@@ -551,7 +631,7 @@ public class MainActivity extends Activity {
     void updateContextLimit(int ctx) {
         if (ctx > 0) {
             contextLimit = ctx;
-            prefs.edit().putInt(K_CONTEXT, ctx).apply();
+            prefs.edit().putInt(pk("context"), ctx).apply();
             updateRing();
         }
     }
@@ -564,7 +644,10 @@ public class MainActivity extends Activity {
                 for (OpenCodeClient.ModelInfo m : r.models) if (m.free) list.add(m);
             }
             if (list.isEmpty()) {
-                for (String id : FALLBACK_FREE) {
+                String[] fallback = P_KILO.equals(provider)
+                        ? new String[]{"kilo-auto/free", "upstage/solar-mini-4-5-free", "nvidia/nemotron-3.5-lightning:free", "nvidia/nemotron-3.5-super-vl:free", "recursive/flint-v1.1:free"}
+                        : FALLBACK_FREE;
+                for (String id : fallback) {
                     OpenCodeClient.ModelInfo m = new OpenCodeClient.ModelInfo();
                     m.id = id; m.name = friendlyName(id); m.free = true;
                     list.add(m);
@@ -576,13 +659,13 @@ public class MainActivity extends Activity {
                 labels[i] = (m.id.equals(modelId) ? "✓ " : "") + m.name + "\n" + m.id;
             }
             runOnUiThread(() -> new AlertDialog.Builder(this)
-                    .setTitle("Modèle free")
+                    .setTitle("Modèle free — " + providerName(provider))
                     .setItems(labels, (d, which) -> {
                         OpenCodeClient.ModelInfo m = list.get(which);
                         modelId = m.id;
                         modelName = m.name;
-                        prefs.edit().putString(K_MODEL, modelId).putString(K_MODEL_NAME, modelName).apply();
-                        modelPill.setText(m.name);
+                        saveProviderState();
+                        modelPill.setText((modelName != null && !modelName.isEmpty()) ? modelName : friendlyName(modelId));
                         updateContextLimit(m.context);
                         hideBanner();
                     })
@@ -593,6 +676,7 @@ public class MainActivity extends Activity {
 
     void showMenu() {
         String[] items = {
+                "Provider: " + providerName(provider),
                 "Réglages (endpoint, clé, prompt)",
                 "Choisir un modèle free",
                 "Définir le wallpaper du téléphone",
@@ -602,13 +686,28 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setItems(items, (d, w) -> {
                     switch (w) {
-                        case 0: showSettings(); break;
-                        case 1: showModelPicker(); break;
-                        case 2: setDeviceWallpaper(); break;
-                        case 3: clearChat(); break;
+                        case 0: showProviderPicker(); break;
+                        case 1: showSettings(); break;
+                        case 2: showModelPicker(); break;
+                        case 3: setDeviceWallpaper(); break;
+                        case 4: clearChat(); break;
                         default: showAbout(); break;
                     }
                 })
+                .show();
+    }
+
+    void showProviderPicker() {
+        final String[] ids = {P_OPENCODE, P_KILO, P_CUSTOM};
+        final String[] labels = {
+                (P_OPENCODE.equals(provider) ? "✓ " : "") + "OpenCode Zen (gratuit, sans clé)",
+                (P_KILO.equals(provider) ? "✓ " : "") + "Kilo Gateway (gratuit, sans clé)",
+                (P_CUSTOM.equals(provider) ? "✓ " : "") + "Personnalisé (endpoint + clé)"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Provider")
+                .setItems(labels, (d, which) -> switchProvider(ids[which]))
+                .setNegativeButton("Fermer", null)
                 .show();
     }
 
@@ -634,11 +733,12 @@ public class MainActivity extends Activity {
 
     void showAbout() {
         new AlertDialog.Builder(this)
-                .setTitle("NECK CRACK v1.3")
-                .setMessage("Client OpenCode Zen keyless (" + OpenCodeClient.DEFAULT_BASE + ")\n"
-                        + "Modèles free · streaming SSE · Thoughts repliables\n"
-                        + "Sandbox Debian (proot) préparé au premier lancement\n"
-                        + "Wallpaper PixAI embarqué")
+                .setTitle("NECK CRACK v1.4")
+                .setMessage("Provider: " + providerName(provider) + "\n"
+                        + "Endpoint: " + baseUrl + "\n"
+                        + "Modèle: " + modelId + "\n"
+                        + "Streaming SSE · Thoughts repliables · multi-provider\n"
+                        + "Sandbox Debian (proot) préparé au premier lancement")
                 .setPositiveButton("OK", null)
                 .show();
     }
@@ -647,6 +747,11 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(20), dp(8), dp(20), dp(8));
+
+        TextView lprov = new TextView(this); lprov.setText("Provider: " + providerName(provider));
+        lprov.setTextColor(Color.parseColor("#93A5BE"));
+        lprov.setPadding(0, 0, 0, dp(10));
+        box.addView(lprov);
 
         TextView lbase = new TextView(this); lbase.setText("Endpoint"); box.addView(lbase);
         EditText eBase = new EditText(this);
@@ -687,21 +792,18 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton("Enregistrer", (d, w) -> {
                     baseUrl = eBase.getText().toString().trim();
-                    if (baseUrl.isEmpty()) baseUrl = OpenCodeClient.DEFAULT_BASE;
+                    if (baseUrl.isEmpty()) baseUrl = providerDefaultBase(provider);
                     apiKey = eKey.getText().toString().trim();
                     systemPrompt = ePrompt.getText().toString();
                     try {
                         int a = Integer.parseInt(eAlpha.getText().toString().trim());
                         wallpaperAlpha = Math.max(0, Math.min(100, a)) / 100f;
                     } catch (Exception ignored) {}
-                    prefs.edit()
-                            .putString(K_BASE, baseUrl)
-                            .putString(K_KEY, apiKey)
-                            .putString(K_PROMPT, systemPrompt)
-                            .putFloat(K_WALLPAPER_ALPHA, wallpaperAlpha)
-                            .apply();
+                    saveProviderState();
+                    prefs.edit().putString(K_PROMPT, systemPrompt).putFloat(K_WALLPAPER_ALPHA, wallpaperAlpha).apply();
                     bgImage.setAlpha(wallpaperAlpha);
                     hideBanner();
+                    refreshModels(false);
                     toast("Réglages enregistrés");
                 })
                 .setNegativeButton("Annuler", null)
