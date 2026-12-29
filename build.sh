@@ -48,7 +48,7 @@ find "$OUT/classes" -name '*.class' > "$OUT/classes.txt"
 "$BT/d8" --lib "$PLATFORM" --min-api 26 --output "$OUT/dex" @"$OUT/classes.txt"
 
 cp "$OUT/base.apk" "$OUT/unaligned.apk"
-(cd "$OUT/dex" && zip -q -X "$ROOT/$OUT/unaligned.apk" classes*.dex)
+(cd "$OUT/dex" && zip -q -X "$OUT/unaligned.apk" classes*.dex)
 
 "$BT/zipalign" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 
