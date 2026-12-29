@@ -2,7 +2,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg">
+    android:background="@drawable/bg_gradient_bg">
 
     <ImageView
         android:id="@+id/bgImage"
@@ -16,7 +16,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#CC0B1220" />
+        android:background="#C40A1522" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -26,61 +26,55 @@
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="62dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="8dp"
-            android:paddingEnd="6dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp">
 
             <ImageButton
                 android:id="@+id/btnMenu"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_circle_btn"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
                 android:src="@drawable/ic_menu"
                 android:contentDescription="menu" />
 
             <TextView
                 android:id="@+id/modelPill"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="6dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_pill"
                 android:gravity="center_vertical"
-                android:paddingStart="16dp"
-                android:paddingEnd="8dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="10dp"
                 android:singleLine="true"
                 android:ellipsize="end"
-                android:text="hy4-flash-free"
+                android:text="Hy4.1 flash Free"
                 android:textColor="@color/text"
-                android:textSize="15sp"
+                android:textSize="16sp"
                 android:drawableEnd="@drawable/ic_chevron"
                 android:clickable="true"
                 android:focusable="true" />
 
-            <TextView
-                android:id="@+id/warpChip"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:text="● WARP ok"
-                android:textColor="@color/green"
-                android:textSize="10sp"
-                android:singleLine="true" />
-
             <com.neckcrack.app.RingView
                 android:id="@+id/ring"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginEnd="4dp" />
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="8dp" />
 
             <ImageButton
                 android:id="@+id/btnMore"
-                android:layout_width="38dp"
-                android:layout_height="42dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_circle_btn"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
                 android:src="@drawable/ic_more"
                 android:contentDescription="more" />
         </LinearLayout>
@@ -98,8 +92,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:paddingTop="6dp"
                 android:paddingBottom="14dp" />
         </ScrollView>
@@ -108,8 +102,8 @@
             android:id="@+id/banner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="14dp"
-            android:layout_marginEnd="14dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
             android:layout_marginBottom="8dp"
             android:background="@drawable/bg_banner"
             android:paddingStart="12dp"
@@ -137,9 +131,11 @@
 
             <ImageButton
                 android:id="@+id/btnPlus"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
                 android:src="@drawable/ic_plus"
                 android:contentDescription="attach" />
 
@@ -152,7 +148,7 @@
                 android:hint="Ask Anything"
                 android:textColorHint="@color/muted"
                 android:textColor="@color/text"
-                android:textSize="15sp"
+                android:textSize="16sp"
                 android:textCursorDrawable="@null"
                 android:maxLines="4"
                 android:inputType="textMultiLine|textCapSentences"
@@ -162,18 +158,20 @@
             <ImageButton
                 android:id="@+id/btnMic"
                 android:layout_width="40dp"
-                android:layout_height="42dp"
+                android:layout_height="44dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
                 android:src="@drawable/ic_mic"
                 android:contentDescription="mic" />
 
             <ImageButton
                 android:id="@+id/btnSend"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
                 android:background="@drawable/bg_send"
                 android:src="@drawable/ic_send"
-                android:padding="10dp"
+                android:padding="11dp"
                 android:scaleType="fitCenter"
                 android:contentDescription="send" />
         </LinearLayout>

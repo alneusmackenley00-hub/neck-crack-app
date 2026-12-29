@@ -24,7 +24,7 @@ echo "platform:    $PLATFORM"
 
 OUT="$ROOT/build"
 rm -rf "$OUT"
-mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
+mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$ROOT/assets"
 
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 
@@ -34,8 +34,8 @@ mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
   --manifest AndroidManifest.xml \
   --min-sdk-version 26 \
   --target-sdk-version 28 \
-  --version-code 1 \
-  --version-name 1.0 \
+  --version-code 3 \
+  --version-name 1.2 \
   -A assets \
   --java "$OUT/gen" \
   "$OUT/res.zip"

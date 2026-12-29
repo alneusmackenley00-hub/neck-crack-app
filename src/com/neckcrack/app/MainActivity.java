@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
     float wallpaperAlpha = 0.16f;
 
     ImageView bgImage;
-    TextView modelPill, warpChip, banner;
+    TextView modelPill, banner;
     RingView ring;
     ScrollView chatScroll;
     LinearLayout chatContainer;
@@ -105,7 +105,6 @@ public class MainActivity extends Activity {
     final AtomicReference<HttpURLConnection> connRef = new AtomicReference<>();
     Msg liveMsg;
     int runnableTick = 0;
-    String egress = null;
 
     static class Msg {
         boolean user;
@@ -136,7 +135,6 @@ public class MainActivity extends Activity {
 
         bgImage = findViewById(R.id.bgImage);
         modelPill = findViewById(R.id.modelPill);
-        warpChip = findViewById(R.id.warpChip);
         ring = findViewById(R.id.ring);
         banner = findViewById(R.id.banner);
         chatScroll = findViewById(R.id.chatScroll);
@@ -161,16 +159,15 @@ public class MainActivity extends Activity {
         btnPlus.setOnClickListener(v -> pickFile());
         btnMic.setOnClickListener(v -> startSpeech());
         banner.setOnClickListener(v -> {
-            if (banner.getTag() != null && banner.getTag().equals("key")) {
+            Object tag = banner.getTag();
+            if ("key".equals(tag)) {
                 showSettings();
-            } else {
-                checkEgressAndShow();
+            } else if ("model".equals(tag)) {
+                showModelPicker();
             }
         });
 
-        welcomeMessage();
         refreshModels(true);
-        checkEgressAndShow();
     }
 
     String friendlyName(String id) {
@@ -195,14 +192,6 @@ public class MainActivity extends Activity {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
-    void welcomeMessage() {
-        Msg m = new Msg();
-        m.user = false;
-        m.content = "Prêt. `" + baseUrl + "` sans clé — modèles free (`" + modelId + "`). Tape un message ou ouvre le terminal Ubuntu via le menu ☰.";
-        addAssistantView(m);
-        msgs.add(m);
-    }
-
     // ---------------- UI rendering ----------------
 
     void addUserMessage(String text) {
@@ -220,20 +209,19 @@ public class MainActivity extends Activity {
         TextView bubble = new TextView(this);
         bubble.setText(text);
         bubble.setTextColor(Color.parseColor("#E8EEF7"));
-        bubble.setTextSize(15);
+        bubble.setTextSize(16);
         bubble.setLineSpacing(dp(2), 1f);
         bubble.setBackgroundResource(R.drawable.bg_bubble_user);
         bubble.setPadding(dp(16), dp(12), dp(16), dp(12));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        blp.leftMargin = dp(36);
+        blp.leftMargin = dp(56);
         bubble.setLayoutParams(blp);
 
         ImageView avatar = new ImageView(this);
-        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(34), dp(34));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(dp(44), dp(44));
         alp.leftMargin = dp(8);
-        alp.topMargin = dp(2);
         avatar.setLayoutParams(alp);
-        avatar.setImageDrawable(circleWallpaper(dp(34)));
+        avatar.setImageDrawable(circleWallpaper(dp(44)));
 
         row.addView(bubble);
         row.addView(avatar);
@@ -251,15 +239,15 @@ public class MainActivity extends Activity {
         root.setLayoutParams(lp);
 
         TextView header = new TextView(this);
-        header.setText("Thoughts  ▾");
-        header.setTextColor(Color.parseColor("#93A5BE"));
-        header.setTextSize(13);
-        header.setPadding(0, dp(2), 0, dp(6));
+        header.setText("Thoughts  ⌄");
+        header.setTextColor(Color.parseColor("#A9B8CC"));
+        header.setTextSize(14);
+        header.setPadding(0, dp(3), 0, dp(8));
         header.setVisibility(View.GONE);
         header.setOnClickListener(v -> {
             m.thoughtsOpen = !m.thoughtsOpen;
             m.thoughtsRow.setVisibility(m.thoughtsOpen ? View.VISIBLE : View.GONE);
-            header.setText(m.thoughtsOpen ? "Thoughts  ▾" : "Thoughts  ▸");
+            header.setText(m.thoughtsOpen ? "Thoughts  ⌄" : "Thoughts  ›");
         });
         root.addView(header);
         m.thoughtsHeader = header;
@@ -273,13 +261,13 @@ public class MainActivity extends Activity {
 
         View bar = new View(this);
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT);
-        barLp.rightMargin = dp(10);
+        barLp.rightMargin = dp(12);
         bar.setLayoutParams(barLp);
-        bar.setBackgroundColor(Color.parseColor("#2F6BFF"));
+        bar.setBackgroundColor(Color.parseColor("#4C8DFF"));
 
         TextView reason = new TextView(this);
-        reason.setTextColor(Color.parseColor("#C7D2E0"));
-        reason.setTextSize(14);
+        reason.setTextColor(Color.parseColor("#A9B8CC"));
+        reason.setTextSize(15);
         reason.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         reason.setLayoutParams(rlp);
@@ -292,7 +280,7 @@ public class MainActivity extends Activity {
 
         TextView content = new TextView(this);
         content.setTextColor(Color.parseColor("#E8EEF7"));
-        content.setTextSize(15);
+        content.setTextSize(16);
         content.setLineSpacing(dp(3), 1f);
         content.setPadding(0, 0, 0, dp(2));
         root.addView(content);
@@ -481,19 +469,26 @@ public class MainActivity extends Activity {
             updateRing();
         }
         if (err != null) {
+            String detail = err.message == null ? "" : clip(err.message, 140);
+            String wait = err.retryAfter != null && !err.retryAfter.trim().isEmpty() ? " retry-after " + err.retryAfter + "s" : "";
+            boolean opencodeQuota = err.type != null && err.type.toLowerCase(Locale.US).contains("freeusagelimit");
             if (err.code == 429) {
-                setWarp(false);
-                String wait = err.retryAfter != null ? " retry-after " + err.retryAfter + "s" : "";
-                showBanner("Limite free atteinte" + wait + " — active WARP et retape. (touche pour tester l'egress)", "warp");
+                showBanner("Limite free atteinte" + wait + " — réessaie plus tard ou change de modèle.", "rate");
             } else if (err.code == 401) {
                 showBanner("Clé API manquante ou invalide — touche pour ouvrir les réglages (clé Console).", "key");
+            } else if (err.code == 0) {
+                showBanner("Réseau : " + detail, "err");
             } else {
-                String detail = err.message == null ? "" : err.message;
-                if (detail.length() > 120) detail = detail.substring(0, 120) + "…";
-                showBanner("Erreur " + err.code + " : " + detail, "err");
+                showBanner("Erreur " + err.code + wait + " : " + detail, "err");
             }
         }
         scrollBottom();
+    }
+
+    static String clip(String s, int max) {
+        if (s == null) return "";
+        String t = s.replace('\n', ' ').trim();
+        return t.length() > max ? t.substring(0, max) + "…" : t;
     }
 
     void stopStreaming() {
@@ -535,13 +530,15 @@ public class MainActivity extends Activity {
             OpenCodeClient.ModelsResult r = OpenCodeClient.listModels(baseUrl, apiKey);
             runOnUiThread(() -> {
                 if (r.code == 200 && !r.models.isEmpty()) {
+                    boolean found = false;
                     for (OpenCodeClient.ModelInfo mi : r.models) {
                         if (mi.id.equals(modelId)) {
-                            if (!mi.free) {
-                                toast("Modèle payant : clé Console requise pour " + mi.id);
-                            }
+                            found = true;
                             updateContextLimit(mi.context);
                         }
+                    }
+                    if (!found && !streaming.get()) {
+                        showBanner("Modèle « " + modelId + " » absent du catalogue (" + r.models.size() + " dispos) — touche pour choisir", "model");
                     }
                     if (!silent) toast(r.models.size() + " modèles chargés");
                 } else if (!silent) {
@@ -594,35 +591,11 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    void checkEgressAndShow() {
-        new Thread(() -> {
-            String e = OpenCodeClient.checkEgress();
-            runOnUiThread(() -> {
-                egress = e;
-                if (e != null) {
-                    setWarp(true);
-                    toast("egress: " + e);
-                    hideBanner();
-                } else {
-                    setWarp(false);
-                    toast("egress indisponible — réseau/WARP à vérifier");
-                }
-            });
-        }).start();
-    }
-
-    void setWarp(boolean ok) {
-        warpChip.setText(ok ? "● WARP ok" : "● WARP off");
-        warpChip.setTextColor(Color.parseColor(ok ? "#34D399" : "#F59E0B"));
-    }
-
     void showMenu() {
         String[] items = {
                 "Réglages (endpoint, clé, prompt)",
                 "Choisir un modèle free",
-                "Vérifier egress / WARP",
                 "Définir le wallpaper du téléphone",
-                "Terminal Ubuntu",
                 "Effacer la conversation",
                 "À propos"
         };
@@ -631,10 +604,8 @@ public class MainActivity extends Activity {
                     switch (w) {
                         case 0: showSettings(); break;
                         case 1: showModelPicker(); break;
-                        case 2: checkEgressAndShow(); break;
-                        case 3: setDeviceWallpaper(); break;
-                        case 4: startActivity(new Intent(this, TerminalActivity.class)); break;
-                        case 5: clearChat(); break;
+                        case 2: setDeviceWallpaper(); break;
+                        case 3: clearChat(); break;
                         default: showAbout(); break;
                     }
                 })
@@ -646,7 +617,6 @@ public class MainActivity extends Activity {
         chatContainer.removeAllViews();
         liveMsg = null;
         updateRing();
-        welcomeMessage();
     }
 
     void setDeviceWallpaper() {
@@ -664,12 +634,10 @@ public class MainActivity extends Activity {
 
     void showAbout() {
         new AlertDialog.Builder(this)
-                .setTitle("NECK CRACK v1.0")
+                .setTitle("NECK CRACK v1.2")
                 .setMessage("Client OpenCode Zen keyless (" + OpenCodeClient.DEFAULT_BASE + ")\n"
                         + "Modèles free · streaming SSE · Thoughts repliables\n"
-                        + "Terminal Ubuntu 24.04 (proot) intégré\n"
-                        + "Wallpaper PixAI embarqué\n\n"
-                        + "egress actuel : " + (egress == null ? "inconnu" : egress))
+                        + "Wallpaper PixAI embarqué")
                 .setPositiveButton("OK", null)
                 .show();
     }

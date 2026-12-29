@@ -41,11 +41,23 @@ public final class OpenCodeClient {
 
     private OpenCodeClient() {}
 
-    private static String trimBase(String base) {
+    public static String normalizeBase(String base) {
         if (base == null || base.trim().isEmpty()) return DEFAULT_BASE;
         String b = base.trim();
         while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
-        return b;
+        if (b.endsWith("/chat/completions")) {
+            b = b.substring(0, b.length() - "/chat/completions".length());
+        } else if (b.endsWith("/models")) {
+            b = b.substring(0, b.length() - "/models".length());
+        } else if (b.endsWith("/chat")) {
+            b = b.substring(0, b.length() - "/chat".length());
+        }
+        while (b.endsWith("/")) b = b.substring(0, b.length() - 1);
+        return b.isEmpty() ? DEFAULT_BASE : b;
+    }
+
+    private static String trimBase(String base) {
+        return normalizeBase(base);
     }
 
     private static HttpURLConnection connect(String url, String method, String apiKey, String body, int readTimeoutMs) throws Exception {
@@ -103,15 +115,24 @@ public final class OpenCodeClient {
                 ModelInfo m = new ModelInfo();
                 m.id = o.optString("id", "");
                 m.name = o.optString("name", m.id);
+                boolean hasCost = false;
+                double pin = 1.0;
+                double pout = 1.0;
                 JSONObject cost = o.optJSONObject("cost");
                 JSONObject text = cost != null ? cost.optJSONObject("text") : null;
                 JSONObject in = text != null ? text.optJSONObject("input") : null;
                 JSONObject out = text != null ? text.optJSONObject("output") : null;
-                double pin = in != null ? in.optDouble("price", 1.0) : 1.0;
-                double pout = out != null ? out.optDouble("price", 1.0) : 1.0;
-                m.free = pin == 0.0 && pout == 0.0;
+                if (in != null) { pin = in.optDouble("price", 1.0); hasCost = true; }
+                if (out != null) { pout = out.optDouble("price", 1.0); hasCost = true; }
+                if (hasCost) {
+                    m.free = pin == 0.0 && pout == 0.0;
+                } else {
+                    String access = o.optString("access_mode", "");
+                    m.free = access.isEmpty() || access.contains("free");
+                }
                 JSONObject limit = o.optJSONObject("limit");
                 if (limit != null && limit.has("context")) m.context = limit.optInt("context", 200000);
+                else if (o.has("context_length")) m.context = o.optInt("context_length", 200000);
                 r.models.add(m);
             }
             return r;
@@ -161,6 +182,10 @@ public final class OpenCodeClient {
                     if (e != null) {
                         type = e.optString("type", "");
                         msg = e.optString("message", body);
+                        if (retryAfter == null || retryAfter.trim().isEmpty()) {
+                            int ra = e.optInt("retry_after", -1);
+                            if (ra > 0) retryAfter = String.valueOf(ra);
+                        }
                     }
                 } catch (Exception ignored) {}
                 if (cancelled == null || !cancelled.get()) listener.onError(code, retryAfter, type, msg);
@@ -190,6 +215,7 @@ public final class OpenCodeClient {
                         JSONObject delta = ch.optJSONObject("delta");
                         if (delta != null) {
                             String reasoning = delta.optString("reasoning_content", "");
+                            if (reasoning.isEmpty()) reasoning = delta.optString("reasoning", "");
                             String content = delta.optString("content", "");
                             if (!reasoning.isEmpty()) listener.onReasoning(reasoning);
                             if (!content.isEmpty()) listener.onContent(content);
